@@ -1,7 +1,8 @@
 // Entrada do app: abertura completa na primeira vez do dia e uma das três curtas nas outras, enquanto o projeto carrega por baixo.
 import * as T from '../v/three.js'; import { Abertura } from './abertura.js';
 export function entrada(a, pula) {
-  const cobre = document.getElementById('abre0'), B = document.body.classList; if (pula || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).has('sem')) { cobre?.remove(); return; }
+  const cobre = document.getElementById('abre0'), B = document.body.classList; if (!pula && document.hidden) { document.addEventListener('visibilitychange', () => entrada(a, !cobre?.isConnected), { once: true }); return; } // abriu em segundo plano: espera aparecer
+  if (pula || matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).has('sem')) { cobre?.remove(); return; }
   let ab; const fim = () => { B.add('fim'); a.view.pausa = false; a.view.need(); setTimeout(() => { B.remove('abrindo', 'vem', 'fim'); try { ab?.fecha(); } catch { } a.entrou = ab = null; }, 420); };
   try {
     const hoje = new Date().toLocaleDateString('sv'), nova = localStorage.sgAbre !== hoje; let modo = null; if (!nova) { const n = (+localStorage.sgAbreN || 0) % 3; modo = 'ABC'[n]; localStorage.sgAbreN = n + 1; } B.add('abrindo'); a.view.pausa = true;
