@@ -5,7 +5,7 @@ export class Snap {
   constructor(view, doc) { this.view = view; this.doc = doc; this.mem = []; this.lock = null; this.on = { pontos: true, eixos: true, alinhar: true, arestas: true }; }
   remember(s) { if (!s || !['ponta', 'meio', 'centro', 'guia'].includes(s.kind)) return; if (this.mem[0] && V.dist(this.mem[0], s.p) < 1e-5) return; this.mem.unshift(s.p); this.mem.length = Math.min(this.mem.length, 2); }
   near(p, dir, r, x, y) { const l = lineLine(p, dir, r.o, r.d); if (!l || (!this.view.cam.ortho && l.t < 0)) return null; const q = this.view.toScreen(l.p); return q ? { p: l.p, px: Math.hypot(q[0] - x, q[1] - y) } : null; }
-  get(x, y, { from = null, R = 13, plane = null, skip = null, face = false } = {}) {
+  get(x, y, { from = null, R = 13, plane = null, skip = null, face = false } = {}) { if (this.vez !== this.doc.vez) { this.vez = this.doc.vez; this.mem = []; this.refEdge = null; }
     const v = this.view, r = v.ray(x, y), hit = v.cast(x, y, skip), eps = hit ? Math.max(.003, hit.t * .004) : 0, vis = p => v.style.xray || !hit || V.dot(V.sub(p, r.o), r.d) <= hit.t + eps * 2; const base = { x, y, hit, ray: r };
     let bp = null, be = null; const P = (p, kind, w, extra) => { const q = v.toScreen(p); if (!q) return; const d = Math.hypot(q[0] - x, q[1] - y); if (d > R) return; const s = d + w; if ((!bp || s < bp.s) && vis(p)) bp = { p, kind, s, ...extra }; }; const E = [];
     if (this.on.pontos || this.on.arestas) for (const a of v.world.parts) {

@@ -28,7 +28,7 @@ export async function guarda(app) {
     const msg = () => 'Quero ativar o SketGo.\nID do aparelho: ' + L.id + (G.querySelector('#lem').value.trim() ? '\nE-mail: ' + G.querySelector('#lem').value.trim() : ''), wa = () => { $('#lwa').href = 'https://wa.me/?text=' + encodeURIComponent(msg()); }; wa();
     $('#lem').oninput = () => { L.em = $('#lem').value.trim(); grava(L); wa(); }; $('#lco').onclick = async () => { try { await navigator.clipboard.writeText(L.id); $('#lco').textContent = 'ID copiado'; } catch { getSelection().selectAllChildren($('#lid')); } };
     $('#lat').onclick = async () => { const e = await ativa($('#lli').value); if (e) G.querySelector('.err').textContent = e; else { G.hidden = true; app.toast('Licença ativada. ' + (lic.u ? 'Vale até ' + data(lic.u) + '.' : 'Vitalícia.')); } };
-    store.all().then(l => { if (l.length) { $('#lpj').hidden = false; $('#lpj').onclick = async () => { for (const j of l) { download(j.name + '.sketgo', JSON.stringify(inteiro(j)), 'application/json'); await new Promise(r => setTimeout(r, 400)); } }; } }).catch(() => { });
+    store.ids().then(l => { if (l.length) { $('#lpj').hidden = false; $('#lpj').onclick = async () => { for (const id of l) { const j = await store.get(id); if (!j) continue; download(j.name + '.sketgo', JSON.stringify(inteiro(j)), 'application/json'); await new Promise(r => setTimeout(r, 400)); } }; } }).catch(() => { });
   };
   const olha = () => { const n = Date.now(); if (n > (L.vis || 0)) { L.vis = n; grava(L); } if (!local && !vale() && G.hidden) tela(); };
   await link(); olha(); setInterval(olha, 6e5); addEventListener('hashchange', link); document.addEventListener('visibilitychange', () => { if (!document.hidden) olha(); });

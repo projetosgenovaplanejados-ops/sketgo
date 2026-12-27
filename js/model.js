@@ -17,7 +17,7 @@ export const MATS = [
 ].map(([name, color, o]) => ({ name, color, ...(o || {}) }));
 export class Doc {
   constructor() { this.reset(); this.subs = new Set(); }
-  reset() {
+  reset() { this.vez = (this.vez || 0) + 1; // muda a cada projeto aberto: o ímã esquece os pontos do anterior
     this.id = 'p' + Date.now().toString(36); this.name = 'Sem título'; this.nid = 1; this.defs = new Map([['root', { id: 'root', name: 'Modelo', mesh: new Mesh(), kids: [], v: 0 }]]);
     this.path = []; this.sel = new Set(); this.mats = MATS.map(m => ({ ...m })); this.tags = [{ name: 'Sem etiqueta', on: true, color: '#8a8f93' }]; this.guides = []; this.notes = []; this.scenes = []; this.cuts = []; this.obra = null; this.photos = {}; this.pr = {}; this.dimSt = {};
     this.unit = 'cm'; this.past = []; this.future = []; this.ver = 0; this.snapNow();
@@ -47,7 +47,7 @@ export class Doc {
     for (const d of this.defs.values()) { const b = this.base.get(d.id); if (b && b.mv === d.mesh.ver && b.v === d.v) continue; const s = this.ser(d); if (!b || b.s !== s) ch.push([d.id, b?.s ?? null, s]); this.base.set(d.id, { s, mv: d.mesh.ver, v: d.v }); }
     for (const id of [...this.base.keys()]) if (!this.defs.has(id)) { ch.push([id, this.base.get(id).s, null]); this.base.delete(id); }
     const m = this.meta(); const mm = m !== this.bmeta ? [this.bmeta, m] : null; this.bmeta = m;
-    if (ch.length || mm) { const n = ch.reduce((s, c) => s + (c[1]?.length || 0) + (c[2]?.length || 0), 0) + (mm ? mm[0].length + mm[1].length : 0); this.past.push({ label, ch, mm, n }); let T = 0; for (let i = this.past.length - 1; i >= 0; i--) { T += this.past[i].n || 0; if (T > 6e7 && i < this.past.length - 5) { this.past.splice(0, i + 1); break; } } if (this.past.length > 120) this.past.shift(); this.future = []; } this.fire(true); return ch.length > 0 || !!mm;
+    if (ch.length || mm) { const n = ch.reduce((s, c) => s + (c[1]?.length || 0) + (c[2]?.length || 0), 0) + (mm ? mm[0].length + mm[1].length : 0); this.past.push({ label, ch, mm, n }); let T = 0; for (let i = this.past.length - 1; i >= 0; i--) { T += this.past[i].n || 0; if (T > (this.pouca ? 1.2e7 : 6e7) && i < this.past.length - 5) { this.past.splice(0, i + 1); break; } } if (this.past.length > 120) this.past.shift(); this.future = []; } this.fire(true); return ch.length > 0 || !!mm;
   }
   _put(id, s) { if (s === null) { this.defs.delete(id); this.base.delete(id); return; } const j = JSON.parse(s), o = this.defs.get(id), d = o || { id, v: 0 }; d.name = j.name; d.comp = j.comp; d.act = j.act; d.at = j.at; d.par = j.par; d.mesh = Mesh.from(j.mesh); d.mesh.ver = (o?.mesh ? o.mesh.ver : 0) + Math.random(); d.kids = j.kids; d.v++; this.defs.set(id, d); this.base.set(id, { s, mv: d.mesh.ver, v: d.v }); }
   _meta(s) { Object.assign(this, JSON.parse(s)); this.bmeta = s; }
@@ -92,7 +92,15 @@ export const fmt = (x, u, nu) => { const v = x * U[u], s = v.toLocaleString('pt-
 export function parseLen(s, u) { const m = /^\s*([-+]?[\d.,]+)\s*(mm|cm|m|")?\s*$/i.exec(s); if (!m) return null; let t = m[1]; if (t.includes(',') || ((m[2] || u).toLowerCase() !== 'm' && /^[-+]?\d{1,3}(\.\d{3})+$/.test(t))) t = t.replace(/\./g, '').replace(',', '.'); const v = parseFloat(t); if (!isFinite(v)) return null; const k = (m[2] || u).toLowerCase(); return k === '"' ? v * .0254 : v / U[k]; }
 export const parseList = (s, u) => s.split(/[;x×]/i).map(x => parseLen(x, u));
 // --- armazenamento local ----------------------------------------------------------
-const db = () => new Promise((ok, no) => { const r = indexedDB.open('prumo3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('proj', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+let con = null; const db = () => con ||= new Promise((ok, no) => { const r = indexedDB.open('prumo3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('proj', { keyPath: 'id' }); r.onsuccess = () => { r.result.onclose = r.result.onversionchange = () => { con?.then(d => d.close()); con = null; }; ok(r.result); }; r.onerror = () => { con = null; no(r.error); }; });
 const tx = async (mode, f) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('proj', mode), r = f(t.objectStore('proj')); t.oncomplete = () => ok(r.result); t.onerror = () => no(t.error); }); };
 export const inteiro = j => ({ ...j, defs: j.defs.map(d => typeof d === 'string' ? JSON.parse(d) : d) });
-export const store = { put: j => tx('readwrite', s => s.put(j)), get: id => tx('readonly', s => s.get(id)), all: () => tx('readonly', s => s.getAll()), del: id => tx('readwrite', s => s.delete(id)) };
+// lista leve da tela inicial (nome, data e miniatura), em banco separado: abrir o app não carrega mais os projetos inteiros
+let conL = null; const dbL = () => conL ||= new Promise((ok, no) => { const r = indexedDB.open('prumo3d-lista', 1); r.onupgradeneeded = () => r.result.createObjectStore('f', { keyPath: 'id' }); r.onsuccess = () => { r.result.onclose = () => conL = null; ok(r.result); }; r.onerror = () => { conL = null; no(r.error); }; });
+const txL = async (mode, f) => { const d = await dbL(); return new Promise((ok, no) => { const t = d.transaction('f', mode), r = f(t.objectStore('f')); t.oncomplete = () => ok(r.result); t.onerror = () => no(t.error); }); };
+const ficha = j => ({ id: j.id, name: j.name, unit: j.unit, when: j.when, thumb: j.thumb || '' });
+export const store = {
+  put: async j => { const r = await tx('readwrite', s => s.put(j)); await txL('readwrite', s => s.put(ficha(j))).catch(() => { }); return r; }, get: id => tx('readonly', s => s.get(id)), ids: () => tx('readonly', s => s.getAllKeys()),
+  del: async id => { await tx('readwrite', s => s.delete(id)); await txL('readwrite', s => s.delete(id)).catch(() => { }); },
+  lista: async () => { const ids = await tx('readonly', s => s.getAllKeys()), F = new Map((await txL('readonly', s => s.getAll()).catch(() => [])).map(f => [f.id, f])), l = []; for (const id of ids) { let f = F.get(id); if (!f) { const j = await store.get(id); if (!j) continue; f = ficha(j); await txL('readwrite', s => s.put(f)).catch(() => { }); } l.push(f); } return l; }
+};
