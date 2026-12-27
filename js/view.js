@@ -150,6 +150,7 @@ export class View {
   }
   // --- desenho ---
   tick(t) {
+    if (this.pausa) return; // a abertura está na tela: não desenha por baixo
     if (this.anim) { const a = this.anim, k = Math.min(1, (performance.now() - a.t0) / a.ms), s = k * k * (3 - 2 * k), l = (x, y) => x + (y - x) * s; this.cam = { ...a.b, t: V.lerp(a.a.t, a.b.t, s), yaw: l(a.a.yaw, a.b.yaw), pitch: l(a.a.pitch, a.b.pitch), d: l(a.a.d, a.b.d), fov: l(a.a.fov, a.b.fov) }; this.dirty = true; if (k >= 1) this.anim = null; }
     if (this.walk?.(t)) { this.dirty = true; this.lastMove = performance.now(); } if (!this.anim && performance.now() - this.lastMove > 420 && (this.vi < 0 || !this.same(this.vh[this.vi], this.cam))) this.note();
     const mv = performance.now() - this.lastMove < 180; if (!mv && this.hi < 1) this.dirty = true; if (!this.dirty) { if (this.over) { this.over = false; this.sobre(); } return; } this.dirty = this.over = false;
