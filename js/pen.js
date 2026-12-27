@@ -1,6 +1,6 @@
 // Entrada: S Pen (ponta, aproximação e botão lateral), dedos e mouse.
 import { V } from './k.js';
-const ONCE = new Set(['pintar', 'solidos', 'siga', 'texto', 'texto3d', 'interagir', 'arred', 'inserir', 'corte', 'espelho']), DRAG = new Set(['selecionar', 'borracha', 'livre', 'pontos']);
+const ONCE = new Set(['pintar', 'solidos', 'siga', 'texto', 'texto3d', 'interagir', 'arred', 'inserir', 'corte', 'espelho']), DRAG = new Set(['selecionar', 'borracha', 'livre', 'pontos', 'parede']);
 export class Pen {
   constructor(app, el) {
     this.app = app; this.el = el; this.t = new Map(); this.p = null; this.seen = false; this.touch = false; this.last = 0; this.log = null; el.style.touchAction = 'none';
@@ -37,7 +37,7 @@ export class Pen {
     if (p.side) { this.last = performance.now(); if (!p.moved) p.type === 'pen' ? this.btnClick(p.x, p.y) : a.radial(p.x, p.y); else if (t.drop && ['selecao', 'apagar'].includes(a.cfg.btnArr)) { t.drop(); a.use(a.prev); } return; }
     const now = performance.now(), n = this.tap && now - this.tap.t < 380 && Math.hypot(p.x - this.tap.x, p.y - this.tap.y) < 22 ? this.tap.n + 1 : 1; if (!p.moved) this.tap = { t: now, x: p.x, y: p.y, n }; if (p.nav) { if (!p.moved && p.type === 'touch' && !t.nav) { const s = a.snap.get(p.x, p.y, { R: 24 }), S = a.tools.selecionar; if (a.toolId === 'selecionar') n === 2 ? S.dbl(s) : n > 2 ? S.tri(s) : S.click(s); else if (n === 2) a.view.fit(); } return; }
     const s = this.snap(p.x, p.y); if (a.toolId === 'selecionar') { if (p.moved) t.drop(); else n === 2 ? t.dbl(s) : n > 2 ? t.tri(s) : t.click(s, { shift: p.shift }); a.view.need(); return; }
-    if (!p.act) { this.p = p; this.press(); this.p = null; } if (ONCE.has(a.toolId)) t.click(s); else if (DRAG.has(a.toolId)) { p.moved ? t.drop() : t.tapEnd(); } else if (n === 2 && t.dbl && !p.moved) t.dbl(s); else if (this.busy() && (!p.first || p.moved)) { t.hover(s); t.click(s); } a.view.need();
+    if (!p.act) { this.p = p; this.press(); this.p = null; } if (ONCE.has(a.toolId)) t.click(s); else if (DRAG.has(a.toolId)) { p.moved ? t.drop(s) : t.tapEnd(s); } else if (n === 2 && t.dbl && !p.moved) t.dbl(s); else if (this.busy() && (!p.first || p.moved)) { t.hover(s); t.click(s); } a.view.need();
   }
   cen() { const q = [...this.t.values()], x = q.reduce((s, p) => s + p[0], 0) / q.length, y = q.reduce((s, p) => s + p[1], 0) / q.length; return { x, y, d: q.length > 1 ? Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) : 0 }; }
   btnClick(x, y) { if (performance.now() - (this.bt || -1e9) < 420) return; this.bt = performance.now(); const a = this.app; ({ menu: () => a.radial(x, y), desfazer: () => a.undo(), anterior: () => a.use(a.prev), selecionar: () => a.use('selecionar'), borracha: () => a.use(a.toolId === 'borracha' ? a.prev : 'borracha'), eixo: () => a.cycleLock(), cancelar: () => a.esc() }[a.cfg.btnTap] || (() => { }))(); }
