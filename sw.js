@@ -1,4 +1,7 @@
-const C = 'sketgo-4', F = ['./', 'index.html', 'app.css', 'manifest.json', 'icon.svg', 'i192.png', 'i512.png', 'v/three.js', 'v/manifold.js', 'v/manifold.wasm', 'v/skp.js', 'v/letras.json', ...['main', 'ui', 'ic', 'k', 'model', 'view', 'snap', 'tools', 'pen', 'obra', 'io', 'folha', 'bib', 'mais', 'skp', 'api', 'liga', 'ui2', 'pontos', 'pts', 'lic'].map(f => `js/${f}.js`)];
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
+const C = 'sketgo-5', F = ['./', 'index.html', 'app.css', 'manifest.json', 'icon.svg', 'i192.png', 'i512.png', 'v/three.js', 'v/manifold.js', 'v/manifold.wasm', 'v/skp.js', 'v/letras.json', ...['main', 'ui', 'ic', 'k', 'model', 'view', 'snap', 'tools', 'pen', 'obra', 'io', 'folha', 'bib', 'mais', 'skp', 'api', 'liga', 'ui2', 'pontos', 'pts', 'lic', 'parede', 'barras'].map(f => `js/${f}.js`)];
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' }))))));
+self.addEventListener('message', e => { if (e.data === 'ativar') self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('sketgo-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; e.respondWith(fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(C).then(x => x.put(e.request, c)); } return r; }).catch(() => caches.open(C).then(c => c.match(e.request, { ignoreSearch: true })))); });
+// publicado: responde sempre do pacote baixado, inteiro e da mesma versão; no computador de teste, busca o arquivo atual
+const local = /^(localhost|127)/.test(location.hostname);
+self.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; const cx = () => caches.open(C).then(c => c.match(e.request, { ignoreSearch: true })); e.respondWith(local ? fetch(e.request).catch(cx) : cx().then(r => r || fetch(e.request))); });
