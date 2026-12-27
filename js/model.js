@@ -47,7 +47,7 @@ export class Doc {
     for (const d of this.defs.values()) { const b = this.base.get(d.id); if (b && b.mv === d.mesh.ver && b.v === d.v) continue; const s = this.ser(d); if (!b || b.s !== s) ch.push([d.id, b?.s ?? null, s]); this.base.set(d.id, { s, mv: d.mesh.ver, v: d.v }); }
     for (const id of [...this.base.keys()]) if (!this.defs.has(id)) { ch.push([id, this.base.get(id).s, null]); this.base.delete(id); }
     const m = this.meta(); const mm = m !== this.bmeta ? [this.bmeta, m] : null; this.bmeta = m;
-    if (ch.length || mm) { this.past.push({ label, ch, mm }); if (this.past.length > 120) this.past.shift(); this.future = []; } this.fire(true); return ch.length > 0 || !!mm;
+    if (ch.length || mm) { const n = ch.reduce((s, c) => s + (c[1]?.length || 0) + (c[2]?.length || 0), 0) + (mm ? mm[0].length + mm[1].length : 0); this.past.push({ label, ch, mm, n }); let T = 0; for (let i = this.past.length - 1; i >= 0; i--) { T += this.past[i].n || 0; if (T > 6e7 && i < this.past.length - 5) { this.past.splice(0, i + 1); break; } } if (this.past.length > 120) this.past.shift(); this.future = []; } this.fire(true); return ch.length > 0 || !!mm;
   }
   _put(id, s) { if (s === null) { this.defs.delete(id); this.base.delete(id); return; } const j = JSON.parse(s), o = this.defs.get(id), d = o || { id, v: 0 }; d.name = j.name; d.comp = j.comp; d.act = j.act; d.at = j.at; d.par = j.par; d.mesh = Mesh.from(j.mesh); d.mesh.ver = (o?.mesh ? o.mesh.ver : 0) + Math.random(); d.kids = j.kids; d.v++; this.defs.set(id, d); this.base.set(id, { s, mv: d.mesh.ver, v: d.v }); }
   _meta(s) { Object.assign(this, JSON.parse(s)); this.bmeta = s; }
@@ -57,8 +57,12 @@ export class Doc {
   rollback() { let ch = false; for (const d of [...this.defs.values()]) { const b = this.base.get(d.id); if (!b) { this.defs.delete(d.id); ch = true; } else if (b.mv !== d.mesh.ver || b.v !== d.v) { this._put(d.id, b.s); ch = true; } } if (ch) { const ids = this.path.map(p => p.id); this.path = []; for (const id of ids) { const i = this.ctx.kids.find(x => x.id === id); if (!i) break; this.path.push(i); } this.fire(true); } this._meta(this.bmeta); }
   fire(geo) { if (geo) this.ver++; for (const f of this.subs) f(geo); }
   // --- arquivo ---
+  leve() { const s = d => { const b = this.base.get(d.id); return b && b.mv === d.mesh.ver && b.v === d.v ? b.s : this.ser(d); }; return { prumo: 1, id: this.id, name: this.name, nid: this.nid, unit: this.unit, defs: [...this.defs.values()].map(s), meta: JSON.parse(this.meta()), photos: this.photos, when: Date.now() }; } // para o aparelho: aproveita o que já está pronto
   save() { return { prumo: 1, id: this.id, name: this.name, nid: this.nid, unit: this.unit, defs: [...this.defs.values()].map(d => JSON.parse(this.ser(d))), meta: JSON.parse(this.meta()), photos: this.photos, when: Date.now() }; }
-  load(j) { this.reset(); this.id = j.id; this.name = j.name; this.nid = j.nid; this.unit = j.unit || 'cm'; this.defs.clear(); for (const d of j.defs) this.defs.set(d.id, { id: d.id, name: d.name, comp: d.comp, act: d.act, at: d.at, par: d.par, mesh: Mesh.from(d.mesh), kids: d.kids, v: 0 }); Object.assign(this, j.meta); this.photos = j.photos || {}; this.snapNow(); this.fire(true); }
+  load(j) { // se o arquivo estiver estragado, o projeto aberto continua como estava
+    const antes = {}; for (const k of Object.keys(this)) if (k !== 'subs') antes[k] = this[k]; try { this.monta(j); } catch (e) { for (const k of Object.keys(this)) if (k !== 'subs' && !(k in antes)) delete this[k]; Object.assign(this, antes); throw e; } this.snapNow(); this.fire(true);
+  }
+  monta(j) { if (!Array.isArray(j?.defs) || !j.defs.length) throw Error('o arquivo não tem desenho'); this.reset(); this.id = j.id || this.id; this.name = j.name; this.nid = j.nid; this.unit = j.unit || 'cm'; this.defs = new Map(); for (const s of j.defs) { const d = typeof s === 'string' ? JSON.parse(s) : s; this.defs.set(d.id, { id: d.id, name: d.name, comp: d.comp, act: d.act, at: d.at, par: d.par, mesh: Mesh.from(d.mesh), kids: d.kids, v: 0 }); } Object.assign(this, j.meta); this.photos = j.photos || {}; this.path = []; this.sel = new Set(); if (!this.root) throw Error('o arquivo está incompleto'); for (const d of this.defs.values()) d.kids = (d.kids || []).filter(k => this.defs.has(k.def)); }
   // --- seleção: 'e:id' 'f:id' 'i:id' 'g:id' 'n:id' 'c:id' ---
   ids(k) { return [...this.sel].filter(s => s[0] === k).map(s => k === 'e' || k === 'f' ? +s.slice(2) : s.slice(2)); }
   selVerts() { const m = this.mesh, s = new Set(); for (const i of this.ids('e')) { const e = m.edges.get(i); if (e) { s.add(e.a); s.add(e.b); } } for (const i of this.ids('f')) { const f = m.faces.get(i); if (f) [f.loop, ...f.holes].flat().forEach(v => s.add(v)); } return s; }
@@ -84,10 +88,11 @@ export class Doc {
 }
 // --- unidades -------------------------------------------------------------------
 const U = { mm: 1000, cm: 100, m: 1 };
-export const fmt = (x, u, nu) => { const v = x * U[u], s = v.toLocaleString('pt-BR', { maximumFractionDigits: u === 'm' ? 3 : u === 'cm' ? 1 : 0, minimumFractionDigits: u === 'm' ? 2 : 0 }); return (s === '-0' ? '0' : s) + (nu ? '' : ' ' + u); };
-export function parseLen(s, u) { const m = /^\s*([-+]?[\d.,]+)\s*(mm|cm|m|")?\s*$/i.exec(s); if (!m) return null; let t = m[1]; if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const v = parseFloat(t); if (!isFinite(v)) return null; const k = (m[2] || u).toLowerCase(); return k === '"' ? v * .0254 : v / U[k]; }
+export const fmt = (x, u, nu) => { const v = x * U[u], s = v.toLocaleString('pt-BR', { maximumFractionDigits: u === 'm' ? 3 : u === 'cm' ? 1 : Math.abs(v * 10 - Math.round(v * 10)) < 1e-4 ? 1 : 0, minimumFractionDigits: u === 'm' ? 2 : 0 }); return (s === '-0' ? '0' : s) + (nu ? '' : ' ' + u); };
+export function parseLen(s, u) { const m = /^\s*([-+]?[\d.,]+)\s*(mm|cm|m|")?\s*$/i.exec(s); if (!m) return null; let t = m[1]; if (t.includes(',') || ((m[2] || u).toLowerCase() !== 'm' && /^[-+]?\d{1,3}(\.\d{3})+$/.test(t))) t = t.replace(/\./g, '').replace(',', '.'); const v = parseFloat(t); if (!isFinite(v)) return null; const k = (m[2] || u).toLowerCase(); return k === '"' ? v * .0254 : v / U[k]; }
 export const parseList = (s, u) => s.split(/[;x×]/i).map(x => parseLen(x, u));
 // --- armazenamento local ----------------------------------------------------------
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('prumo3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('proj', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = async (mode, f) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('proj', mode), r = f(t.objectStore('proj')); t.oncomplete = () => ok(r.result); t.onerror = () => no(t.error); }); };
+export const inteiro = j => ({ ...j, defs: j.defs.map(d => typeof d === 'string' ? JSON.parse(d) : d) });
 export const store = { put: j => tx('readwrite', s => s.put(j)), get: id => tx('readonly', s => s.get(id)), all: () => tx('readonly', s => s.getAll()), del: id => tx('readwrite', s => s.delete(id)) };

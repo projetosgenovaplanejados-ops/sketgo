@@ -1,5 +1,5 @@
 // Licença por aparelho: o app cria um ID, e só um link assinado para esse ID libera o uso.
-import { store } from './model.js'; import { download } from './io.js';
+import { store, inteiro } from './model.js'; import { download } from './io.js';
 const PUB = {"kty":"EC","crv":"P-256","x":"6nrUULrslkdeworcJeGHOwjhaMKZ6cDX1lfWqzW3zWY","y":"zXk-3AJHuLHXQucAqwPxloKfpL00J1HU0R1X2NPMC-0"}, AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', DIA = 864e5, $ = q => document.querySelector(q), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export const PLANOS = { '10d': '10 dias', '30d': '30 dias', '6m': '6 meses', '1a': '1 ano', vit: 'Vitalícia' };
 const soma = s => { let n = 7; for (const c of s) n = (n * 33 + AB.indexOf(c)) % 923521; return AB[n % 31]; };
@@ -28,7 +28,7 @@ export async function guarda(app) {
     const msg = () => 'Quero ativar o SketGo.\nID do aparelho: ' + L.id + (G.querySelector('#lem').value.trim() ? '\nE-mail: ' + G.querySelector('#lem').value.trim() : ''), wa = () => { $('#lwa').href = 'https://wa.me/?text=' + encodeURIComponent(msg()); }; wa();
     $('#lem').oninput = () => { L.em = $('#lem').value.trim(); grava(L); wa(); }; $('#lco').onclick = async () => { try { await navigator.clipboard.writeText(L.id); $('#lco').textContent = 'ID copiado'; } catch { getSelection().selectAllChildren($('#lid')); } };
     $('#lat').onclick = async () => { const e = await ativa($('#lli').value); if (e) G.querySelector('.err').textContent = e; else { G.hidden = true; app.toast('Licença ativada. ' + (lic.u ? 'Vale até ' + data(lic.u) + '.' : 'Vitalícia.')); } };
-    store.all().then(l => { if (l.length) { $('#lpj').hidden = false; $('#lpj').onclick = async () => { for (const j of l) { download(j.name + '.sketgo', JSON.stringify(j), 'application/json'); await new Promise(r => setTimeout(r, 400)); } }; } }).catch(() => { });
+    store.all().then(l => { if (l.length) { $('#lpj').hidden = false; $('#lpj').onclick = async () => { for (const j of l) { download(j.name + '.sketgo', JSON.stringify(inteiro(j)), 'application/json'); await new Promise(r => setTimeout(r, 400)); } }; } }).catch(() => { });
   };
   const olha = () => { const n = Date.now(); if (n > (L.vis || 0)) { L.vis = n; grava(L); } if (!local && !vale() && G.hidden) tela(); };
   await link(); olha(); setInterval(olha, 6e5); addEventListener('hashchange', link); document.addEventListener('visibilitychange', () => { if (!document.hidden) olha(); });
